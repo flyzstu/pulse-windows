@@ -29,6 +29,16 @@ public sealed class PulseApiClientTests
     }
 
     [Fact]
+    public void BuildOidcDesktopHandoffUrl_UsesDesktopLoopbackCallback()
+    {
+        using var api = new PulseApiClient(() => "https://pulse.example.com:8443/", () => null);
+        var actual = api.BuildOidcDesktopHandoffUrl("http://127.0.0.1:54321/callback");
+        Assert.Equal(
+            "https://pulse.example.com:8443/api/v1/auth/login?handoff=desktop&callback_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback",
+            actual);
+    }
+
+    [Fact]
     public async Task SendAsync_Blocks3xxRedirects()
     {
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Found));

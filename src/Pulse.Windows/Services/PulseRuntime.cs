@@ -62,6 +62,7 @@ public sealed class PulseRuntime : IAsyncDisposable
 
     private string? _sessionToken;
     private bool _systemEventsHooked;
+    private CancellationTokenSource? _oidcLoginCts;
 
     public AppSettings Settings { get; private set; }
     public ConnectionState ConnectionState => _realtime.State;
@@ -200,16 +201,45 @@ public sealed class PulseRuntime : IAsyncDisposable
         }
     }
 
-    public void StartOidcBrowserLogin(string serverUrl)
+    public async Task<string?> StartOidcBrowserLoginAsync(string serverUrl)
     {
         var normalized = PulseApiClient.NormalizeBaseUrl(serverUrl);
         _ = PulseApiClient.OriginOf(normalized);
         Settings.ServerUrl = normalized;
         _settingsStore.Save(Settings);
 
-        StartupManager.RegisterCustomUrlScheme();
-        var url = _api.BuildOidcHandoffUrl();
-        OpenUrl(url);
+        _oidcLoginCts?.Cancel();
+        _oidcLoginCts?.Dispose();
+        _oidcLoginCts = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        var ct = _oidcLoginCts.Token;
+
+        using var loopback = new LoopbackAuthServer();
+        var loginUrl = _api.BuildOidcDesktopHandoffUrl(loopback.CallbackUri);
+        OpenUrl(loginUrl);
+
+        try
+        {
+            var code = await loopback.WaitForCodeAsync(ct);
+            var token = await _api.ExchangeHandoffAsync(code, ct);
+            var err = await LoginWithTokenAsync(normalized, token);
+            if (err is null)
+            {
+                _toastService.ShowSimpleToast("Pulse 登录成功", "已连接服务器，实时通知与验证码自动复制已就绪");
+            }
+            return err;
+        }
+        catch (OperationCanceledException)
+        {
+            return "登录已超时或被取消，请重试";
+        }
+        catch (PulseException ex)
+        {
+            return ex.UserMessage;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
     }
 
     public async Task<string?> CompleteOidcHandoffUriAsync(string rawUri)

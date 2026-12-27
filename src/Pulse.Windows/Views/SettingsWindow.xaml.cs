@@ -62,19 +62,36 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void OnOidcLoginClick(object sender, RoutedEventArgs e)
+    private async void OnOidcLoginClick(object sender, RoutedEventArgs e)
     {
         AuthFeedbackText.Text = "";
+        OidcLoginBtn.IsEnabled = false;
         try
         {
-            _runtime.StartOidcBrowserLogin(ServerUrlBox.Text);
             AuthFeedbackText.Foreground = System.Windows.Media.Brushes.SteelBlue;
-            AuthFeedbackText.Text = "已打开浏览器登录，认证完成后将自动跳回 Pulse Windows。";
+            AuthFeedbackText.Text = "已打开浏览器登录，请在浏览器中完成 SSO 认证...";
+
+            var error = await _runtime.StartOidcBrowserLoginAsync(ServerUrlBox.Text);
+            if (error is not null)
+            {
+                AuthFeedbackText.Foreground = System.Windows.Media.Brushes.Crimson;
+                AuthFeedbackText.Text = error;
+            }
+            else
+            {
+                AuthFeedbackText.Foreground = System.Windows.Media.Brushes.ForestGreen;
+                AuthFeedbackText.Text = "OIDC 登录成功，实时推送已启动。";
+                RefreshAccountState();
+            }
         }
         catch (Exception ex)
         {
             AuthFeedbackText.Foreground = System.Windows.Media.Brushes.Crimson;
             AuthFeedbackText.Text = ex.Message;
+        }
+        finally
+        {
+            OidcLoginBtn.IsEnabled = true;
         }
     }
 

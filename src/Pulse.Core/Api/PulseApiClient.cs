@@ -91,6 +91,12 @@ public sealed class PulseApiClient : IDisposable
         return $"{baseUrl}/api/v1/auth/login?handoff=android";
     }
 
+    public string BuildOidcDesktopHandoffUrl(string loopbackCallbackUri)
+    {
+        var baseUrl = NormalizeBaseUrl(_baseUrlProvider());
+        return $"{baseUrl}/api/v1/auth/login?handoff=desktop&callback_uri={Uri.EscapeDataString(loopbackCallbackUri)}";
+    }
+
     public string BuildMessageWebUrl(string messageId)
     {
         var baseUrl = NormalizeBaseUrl(_baseUrlProvider());
