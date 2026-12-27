@@ -22,32 +22,62 @@ jobs:
       - name: Run unit tests
         run: dotnet test tests/Pulse.Core.Tests/Pulse.Core.Tests.csproj -c Release
 
-      - name: Publish single-file win-x64
+      - name: Publish standalone compressed win-x64
         run: |
           dotnet publish src/Pulse.Windows/Pulse.Windows.csproj `
             -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true `
+            -p:EnableCompressionInSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
-            -o dist/win-x64
+            -p:DebugType=none -p:DebugSymbols=false `
+            -o dist/standalone
 
-      - name: Compute SHA256
+      - name: Publish lite (framework-dependent) win-x64
+        run: |
+          dotnet publish src/Pulse.Windows/Pulse.Windows.csproj `
+            -c Release -r win-x64 --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none -p:DebugSymbols=false `
+            -o dist/lite
+
+      - name: Assemble release files & SHA256
         shell: pwsh
         run: |
-          $hash = (Get-FileHash dist/win-x64/PulseWindows.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  PulseWindows.exe" | Out-File -Encoding ascii dist/win-x64/PulseWindows.exe.sha256
+          New-Item -ItemType Directory -Force -Path dist/release | Out-Null
+          Copy-Item dist/standalone/PulseWindows.exe dist/release/PulseWindows-win-x64-standalone.exe
+          Copy-Item dist/lite/PulseWindows.exe dist/release/PulseWindows-win-x64-lite.exe
+
+          Get-ChildItem dist/release/*.exe | ForEach-Object {
+            $mb = [math]::Round($_.Length / 1MB, 2)
+            Write-Host "$($_.Name): $mb MB"
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Out-File -Encoding ascii dist/release/SHA256SUMS.txt
+
+          Get-Content dist/release/SHA256SUMS.txt
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: pulse-windows-win-x64
           path: |
-            dist/win-x64/PulseWindows.exe
-            dist/win-x64/PulseWindows.exe.sha256
+            dist/release/PulseWindows-win-x64-standalone.exe
+            dist/release/PulseWindows-win-x64-lite.exe
+            dist/release/SHA256SUMS.txt
 
       - name: Publish Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          body: |
+            ### 下载说明（两个版本功能完全一致）
+
+            - **`PulseWindows-win-x64-lite.exe`（轻量版，推荐，仅几 MB）**：需要系统已安装 [.NET 8 Desktop Runtime (x64)](https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe)（微软官方直链；若未安装，首次双击会自动弹出官方安装引导）。
+            - **`PulseWindows-win-x64-standalone.exe`（自包含免环境版，已开启单文件压缩）**：无需安装任何运行时，下载双击即跑。
+
+            > 校验文件见 `SHA256SUMS.txt`。
           files: |
-            dist/win-x64/PulseWindows.exe
-            dist/win-x64/PulseWindows.exe.sha256
+            dist/release/PulseWindows-win-x64-standalone.exe
+            dist/release/PulseWindows-win-x64-lite.exe
+            dist/release/SHA256SUMS.txt

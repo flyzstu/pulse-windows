@@ -23,22 +23,32 @@
   - 支持直接粘贴 `pulse_session` 令牌登录；
   - 会话凭据使用 Windows DPAPI（`CurrentUser`）加密存储在 `%LOCALAPPDATA%\PulseWindows\session.dpapi`，无明文落盘。
 
-## 构建与测试
+## 下载与安装
 
-支持在 **Windows** 或 **macOS / Linux**（需 .NET 8 SDK）直接交叉编译出 Windows 单文件可执行程序：
+前往 [Releases](https://github.com/flyzstu/pulse-windows/releases) 页面下载任意版本（功能完全一致）：
+
+- **`PulseWindows-win-x64-lite.exe`（轻量版，推荐，约 2–5 MB）**：需安装微软官方 [.NET 8 Desktop Runtime (x64)](https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe)（若未安装，双击时会自动弹出安装引导）。
+- **`PulseWindows-win-x64-standalone.exe`（自包含免环境版，已开启单文件压缩）**：无需安装任何依赖，下载双击即跑。
+
+## 构建与测试
 
 ```bash
 # 运行核心单元测试（Pulse.Core）
 dotnet test tests/Pulse.Core.Tests/Pulse.Core.Tests.csproj
 
-# 交叉编译 Windows x64 自包含单文件（无需目标机器预装 .NET）
+# Windows 下构建轻量版（框架依赖）
+dotnet publish src/Pulse.Windows/Pulse.Windows.csproj \
+  -c Release -r win-x64 --self-contained false \
+  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true \
+  -p:DebugType=none -p:DebugSymbols=false -o dist/lite
+
+# Windows 下构建自包含压缩版
 dotnet publish src/Pulse.Windows/Pulse.Windows.csproj \
   -c Release -r win-x64 --self-contained true \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
-  -o dist/win-x64
+  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true \
+  -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:DebugType=none -p:DebugSymbols=false -o dist/standalone
 ```
-
-产物位于 `dist/win-x64/PulseWindows.exe`，直接拷贝到 Windows 10/11 双击运行即可。
 
 ## 首次使用
 
