@@ -1,0 +1,48 @@
+# Pulse Windows
+
+[Pulse](../pulse) 个人通知中心的 Windows 轻量系统托盘伴侣（C# / .NET 8 WPF）。
+
+专为桌面端接收 Pulse 实时通知与 **iPhone 转发短信验证码自动复制** 打造，零服务端改动（复用 `desktop_pwa` 设备类型与 Pulse 现有 WS/OIDC 协议）。
+
+## 主要功能
+
+- **实时 WebSocket 推送（`< 200ms` 延迟）**：通过 `POST /api/v1/ws-ticket` + `/api/v1/ws` 保持长连接，支持游标断点续传（`client.resume`）、心跳保活、指数退避重连，并监听 Windows 休眠唤醒与网络恢复事件自动重连补拉。
+- **验证码自动提取与剪贴板联动**：
+  - 完整复刻 `pulse-android` 的中英文 4–8 位验证码识别规则（过滤日期、金额、尾号与普通数字）；
+  - 实时新消息命中验证码后**自动写入剪贴板**，弹窗提示「已自动复制 601910」，直接 `Ctrl+V` 即可；
+  - 超过 60 秒的断线补拉历史消息仅入列表/弹窗，不误覆盖当前剪贴板；
+  - 全局快捷键 `Ctrl+Alt+V` 与托盘右键菜单随时重新复制最新验证码。
+- **Windows 原生 Toast 通知**：
+  - 支持「复制验证码」「标为已读」交互按钮与点击浏览器打开详情；
+  - 监听 `message.updated` / `message.deleted`，在手机或 Web 端已读后自动撤回桌面通知中心里的对应弹窗。
+- **极简历史浮窗 + 系统托盘**：
+  - 左键托盘图标弹出贴合右下角任务栏的历史浮窗（按频道筛选、搜索、复制验证码/正文、标已读、全部已读）；
+  - 右键菜单支持快速复制最新验证码、暂停弹窗 1 小时、立即重连、打开 Web 控制台与开机自启。
+- **双轨安全登录**：
+  - 支持浏览器 OIDC 一键登录（自动在 `HKCU\Software\Classes\pulse` 注册 `pulse://` 协议回跳，免管理员权限）；
+  - 支持直接粘贴 `pulse_session` 令牌登录；
+  - 会话凭据使用 Windows DPAPI（`CurrentUser`）加密存储在 `%LOCALAPPDATA%\PulseWindows\session.dpapi`，无明文落盘。
+
+## 构建与测试
+
+支持在 **Windows** 或 **macOS / Linux**（需 .NET 8 SDK）直接交叉编译出 Windows 单文件可执行程序：
+
+```bash
+# 运行核心单元测试（Pulse.Core）
+dotnet test tests/Pulse.Core.Tests/Pulse.Core.Tests.csproj
+
+# 交叉编译 Windows x64 自包含单文件（无需目标机器预装 .NET）
+dotnet publish src/Pulse.Windows/Pulse.Windows.csproj \
+  -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -o dist/win-x64
+```
+
+产物位于 `dist/win-x64/PulseWindows.exe`，直接拷贝到 Windows 10/11 双击运行即可。
+
+## 首次使用
+
+1. 双击运行 `PulseWindows.exe`，首次启动会自动弹出设置窗口；
+2. 填入你的 Pulse 服务地址（如 `https://pulse.example.com:8443`）；
+3. 点击 **浏览器 OIDC 登录**（或粘贴 `pulse_session` 令牌登录）；
+4. 按需配置监听频道（如 `imessage, t3tasks`）、自动复制验证码频道及开机自启，点击 **保存设置**。

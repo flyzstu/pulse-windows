@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Pulse.Core</RootNamespace>
+    <AssemblyName>Pulse.Core</AssemblyName>
+  </PropertyGroup>
+</Project>

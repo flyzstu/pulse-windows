@@ -1,0 +1,154 @@
+using System.Windows;
+using System.Windows.Controls;
+using Pulse.Core.Models;
+using Pulse.Windows.Services;
+
+namespace Pulse.Windows.Views;
+
+public partial class SettingsWindow : Window
+{
+    private readonly PulseRuntime _runtime;
+
+    public SettingsWindow(PulseRuntime runtime)
+    {
+        InitializeComponent();
+        _runtime = runtime;
+        _runtime.StateUpdated += RefreshAccountState;
+        LoadFromSettings();
+    }
+
+    public void LoadFromSettings()
+    {
+        var s = _runtime.Settings;
+        ServerUrlBox.Text = s.ServerUrl;
+        AutoCopyCheck.IsChecked = s.AutoCopyOtp;
+        AutoCopyChannelsBox.Text = string.Join(", ", s.AutoCopyChannels);
+        HotkeyCheck.IsChecked = s.EnableGlobalHotkey;
+        EnabledChannelsBox.Text = string.Join(", ", s.EnabledChannels);
+        StartupCheck.IsChecked = s.LaunchAtStartup || StartupManager.IsLaunchAtStartupEnabled();
+
+        foreach (ComboBoxItem item in MinPriorityBox.Items)
+        {
+            if (string.Equals(item.Content?.ToString(), s.MinPriority, StringComparison.OrdinalIgnoreCase))
+            {
+                MinPriorityBox.SelectedItem = item;
+                break;
+            }
+        }
+
+        if (MinPriorityBox.SelectedItem is null)
+        {
+            MinPriorityBox.SelectedIndex = 0;
+        }
+
+        RefreshAccountState();
+    }
+
+    private void RefreshAccountState()
+    {
+        AccountStatusText.Text = _runtime.IsLoggedIn
+            ? $"已登录 · {_runtime.Settings.ServerUrl} · 状态: {_runtime.ConnectionState}"
+            : (_runtime.LastError ?? "未登录，请输入 Pulse 地址并通过 OIDC 或 Token 登录");
+
+        LogoutBtn.IsEnabled = _runtime.IsLoggedIn;
+
+        if (_runtime.Channels.Count > 0)
+        {
+            AvailableChannelsHint.Text = "服务端可用频道：" + string.Join(", ", _runtime.Channels.Select(c => c.Slug));
+        }
+        else
+        {
+            AvailableChannelsHint.Text = "登录后自动显示服务端可用频道列表";
+        }
+    }
+
+    private void OnOidcLoginClick(object sender, RoutedEventArgs e)
+    {
+        AuthFeedbackText.Text = "";
+        try
+        {
+            _runtime.StartOidcBrowserLogin(ServerUrlBox.Text);
+            AuthFeedbackText.Foreground = System.Windows.Media.Brushes.SteelBlue;
+            AuthFeedbackText.Text = "已打开浏览器登录，认证完成后将自动跳回 Pulse Windows。";
+        }
+        catch (Exception ex)
+        {
+            AuthFeedbackText.Foreground = System.Windows.Media.Brushes.Crimson;
+            AuthFeedbackText.Text = ex.Message;
+        }
+    }
+
+    private async void OnTokenLoginClick(object sender, RoutedEventArgs e)
+    {
+        AuthFeedbackText.Foreground = System.Windows.Media.Brushes.Crimson;
+        AuthFeedbackText.Text = "";
+
+        var token = TokenBox.Password;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            AuthFeedbackText.Text = "请先粘贴 Session Token";
+            return;
+        }
+
+        var error = await _runtime.LoginWithTokenAsync(ServerUrlBox.Text, token);
+        if (error is not null)
+        {
+            AuthFeedbackText.Text = error;
+            return;
+        }
+
+        TokenBox.Clear();
+        AuthFeedbackText.Foreground = System.Windows.Media.Brushes.ForestGreen;
+        AuthFeedbackText.Text = "登录成功，实时推送已启动。";
+        RefreshAccountState();
+    }
+
+    private async void OnLogoutClick(object sender, RoutedEventArgs e)
+    {
+        await _runtime.LogoutAsync();
+        AuthFeedbackText.Foreground = System.Windows.Media.Brushes.SteelBlue;
+        AuthFeedbackText.Text = "已退出登录并清除本地会话凭据。";
+        RefreshAccountState();
+    }
+
+    private void OnSaveClick(object sender, RoutedEventArgs e)
+    {
+        var updated = new AppSettings
+        {
+            ServerUrl = ServerUrlBox.Text.Trim().TrimEnd('/'),
+            InstallationId = _runtime.Settings.InstallationId,
+            LastSequence = _runtime.Settings.LastSequence,
+            EnabledChannels = ParseCsv(EnabledChannelsBox.Text),
+            MinPriority = (MinPriorityBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "low",
+            AutoCopyOtp = AutoCopyCheck.IsChecked == true,
+            AutoCopyChannels = ParseCsv(AutoCopyChannelsBox.Text),
+            AutoCopyMaxAgeSeconds = _runtime.Settings.AutoCopyMaxAgeSeconds,
+            LaunchAtStartup = StartupCheck.IsChecked == true,
+            EnableGlobalHotkey = HotkeyCheck.IsChecked == true,
+            NotificationsPausedUntil = _runtime.Settings.NotificationsPausedUntil,
+        };
+
+        _runtime.SaveSettings(updated);
+        SaveFeedbackText.Text = "设置已保存";
+    }
+
+    private void OnCloseClick(object sender, RoutedEventArgs e)
+    {
+        Hide();
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        // Keep tray app alive; hide instead of closing unless shutting down.
+        if (System.Windows.Application.Current?.ShutdownMode == ShutdownMode.OnExplicitShutdown)
+        {
+            e.Cancel = true;
+            Hide();
+        }
+    }
+
+    private static List<string> ParseCsv(string raw) =>
+        raw.Split(new[] { ',', '，', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+}
