@@ -105,7 +105,7 @@ public sealed class PulseRuntime : IAsyncDisposable
 
         _realtime.StateChanged += OnRealtimeStateChanged;
         _realtime.EventReceived += OnWsEventReceived;
-        _realtime.ResyncRequested += _ => _ = RefreshMessagesAsync();
+        _realtime.ResyncRequested += seq => { _ = RefreshMessagesAsync(); };
 
         _toastService.CopyOtpClicked += OnToastCopyOtpClicked;
         _toastService.MarkReadClicked += id => _ = MarkReadAsync(id);
