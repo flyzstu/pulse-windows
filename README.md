@@ -39,7 +39,7 @@ dotnet test tests/Pulse.Core.Tests/Pulse.Core.Tests.csproj
 # Windows 下构建轻量版（框架依赖）
 dotnet publish src/Pulse.Windows/Pulse.Windows.csproj \
   -c Release -r win-x64 --self-contained false \
-  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true \
+  -p:PublishSingleFile=true \
   -p:DebugType=none -p:DebugSymbols=false -o dist/lite
 
 # Windows 下构建自包含压缩版
