@@ -87,7 +87,8 @@ public sealed class PulseApiClient : IDisposable
     public string BuildOidcHandoffUrl()
     {
         var baseUrl = NormalizeBaseUrl(_baseUrlProvider());
-        return $"{baseUrl}/api/v1/auth/login?handoff=1";
+        // pulse-server internal/httpapi/oidc.go checks handoff == "android" to trigger pulse://auth/callback?code=...
+        return $"{baseUrl}/api/v1/auth/login?handoff=android";
     }
 
     public string BuildMessageWebUrl(string messageId)

@@ -22,6 +22,13 @@ public sealed class PulseApiClientTests
     }
 
     [Fact]
+    public void BuildOidcHandoffUrl_UsesAndroidHandoffParam()
+    {
+        using var api = new PulseApiClient(() => "https://pulse.example.com:8443/", () => null);
+        Assert.Equal("https://pulse.example.com:8443/api/v1/auth/login?handoff=android", api.BuildOidcHandoffUrl());
+    }
+
+    [Fact]
     public async Task SendAsync_Blocks3xxRedirects()
     {
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Found));
