@@ -85,6 +85,45 @@ public sealed class MessageFilterAndDeduperTests
     }
 
     [Fact]
+    public void Evaluate_OnlyOtpNotifications_SuppressesNonOtpAndAllowsOtp()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var settings = new AppSettings
+        {
+            OnlyOtpNotifications = true,
+            AutoCopyOtp = true,
+        };
+
+        var plainMsg = new PulseMessage(
+            Id: "m-plain",
+            Title: "10687223131600130",
+            Body: "【淘宝闪购】你的订单超时权益已赔付2元可叠加红包",
+            Channel: "imessage",
+            Priority: "high",
+            Status: "unread",
+            CreatedAt: now.ToString("O"));
+
+        var plainDecision = MessageFilter.Evaluate(plainMsg, settings, now);
+        Assert.False(plainDecision.ShouldToast);
+        Assert.Null(plainDecision.ExtractedOtp);
+        Assert.False(plainDecision.ShouldAutoCopyOtp);
+
+        var otpMsg = new PulseMessage(
+            Id: "m-otp",
+            Title: "106831321051384",
+            Body: "【测试】您的验证码为：601910",
+            Channel: "imessage",
+            Priority: "high",
+            Status: "unread",
+            CreatedAt: now.ToString("O"));
+
+        var otpDecision = MessageFilter.Evaluate(otpMsg, settings, now);
+        Assert.True(otpDecision.ShouldToast);
+        Assert.Equal("601910", otpDecision.ExtractedOtp);
+        Assert.True(otpDecision.ShouldAutoCopyOtp);
+    }
+
+    [Fact]
     public void Deduper_EvictsOldestBeyondCapacity()
     {
         var deduper = new NotificationDeduper(capacity: 16);

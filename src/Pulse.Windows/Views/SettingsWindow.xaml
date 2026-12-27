@@ -46,6 +46,7 @@
             <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,12">
                 <StackPanel>
                     <TextBlock Text="验证码与剪贴板" FontSize="13.5" FontWeight="SemiBold" Foreground="#0F172A" Margin="0,0,0,8" />
+                    <CheckBox x:Name="OnlyOtpCheck" Content="仅提醒包含验证码的消息（普通消息静默入列表，不弹窗）" Margin="0,0,0,8" />
                     <CheckBox x:Name="AutoCopyCheck" Content="收到验证码自动复制到剪贴板（支持直接 Ctrl+V）" Margin="0,0,0,8" />
                     <TextBlock Text="仅对以下频道自动复制（逗号分隔，留空表示所有启用频道，例如 imessage）："
                                FontSize="11.5" Foreground="#475569" Margin="0,0,0,4" />

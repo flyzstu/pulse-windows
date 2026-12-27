@@ -21,6 +21,7 @@ public partial class SettingsWindow : Window
     {
         var s = _runtime.Settings;
         ServerUrlBox.Text = s.ServerUrl;
+        OnlyOtpCheck.IsChecked = s.OnlyOtpNotifications;
         AutoCopyCheck.IsChecked = s.AutoCopyOtp;
         AutoCopyChannelsBox.Text = string.Join(", ", s.AutoCopyChannels);
         HotkeyCheck.IsChecked = s.EnableGlobalHotkey;
@@ -137,6 +138,7 @@ public partial class SettingsWindow : Window
             LastSequence = _runtime.Settings.LastSequence,
             EnabledChannels = ParseCsv(EnabledChannelsBox.Text),
             MinPriority = (MinPriorityBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "low",
+            OnlyOtpNotifications = OnlyOtpCheck.IsChecked == true,
             AutoCopyOtp = AutoCopyCheck.IsChecked == true,
             AutoCopyChannels = ParseCsv(AutoCopyChannelsBox.Text),
             AutoCopyMaxAgeSeconds = _runtime.Settings.AutoCopyMaxAgeSeconds,

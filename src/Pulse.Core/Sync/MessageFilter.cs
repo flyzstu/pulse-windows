@@ -51,6 +51,11 @@ public static class MessageFilter
             return new NotificationDecision(false, otp, false);
         }
 
+        if (settings.OnlyOtpNotifications && string.IsNullOrEmpty(otp))
+        {
+            return new NotificationDecision(false, null, false);
+        }
+
         var shouldAutoCopy = false;
         if (otp is not null && settings.AutoCopyOtp)
         {

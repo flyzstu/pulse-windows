@@ -27,6 +27,12 @@ public sealed class AppSettings
     public bool AutoCopyOtp { get; set; } = true;
 
     /// <summary>
+    /// When true, only messages containing an extracted verification code pop a desktop Toast.
+    /// Non-OTP messages still appear silently in the tray history flyout.
+    /// </summary>
+    public bool OnlyOtpNotifications { get; set; } = false;
+
+    /// <summary>
     /// Empty list means auto-copy applies to all notification-eligible channels.
     /// Non-empty list restricts auto-copy to specific channel slugs (e.g. ["imessage"]).
     /// </summary>
