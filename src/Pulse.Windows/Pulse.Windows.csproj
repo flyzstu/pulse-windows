@@ -7,7 +7,12 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>Pulse.Windows</RootNamespace>
     <AssemblyName>PulseWindows</AssemblyName>
+    <ApplicationIcon>Assets\pulse.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\pulse.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />
