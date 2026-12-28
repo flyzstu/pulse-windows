@@ -14,6 +14,12 @@ public sealed class OtpExtractorTests
     [InlineData("Auth", "Your one-time passcode is 849201. Valid for 5 minutes.", "849201")]
     [InlineData("GitHub", "482910 is your verification code", "482910")]
     [InlineData("验证码 998877", "", "998877")]
+    [InlineData("[腾讯云] 验证码 A9K2M7", "验证码：A9K2M7\n来源：腾讯云", "A9K2M7")]
+    [InlineData("[Linear] 验证码 X4P9-K2L8", "验证码：X4P9-K2L8\n来源：Linear", "X4P9-K2L8")]
+    [InlineData("[Steam] 验证码 V8K2M", "Steam Guard code: V8K2M", "V8K2M")]
+    [InlineData("[Steam] 验证码 HQTKP", "验证码：HQTKP\n来源：Steam Support <noreply@steampowered.com>", "HQTKP")]
+    [InlineData("Auth", "Verification code: 1234-ABCD", "1234-ABCD")]
+    [InlineData("Auth", "验证码：A12345", "A12345")]
     public void Extract_ValidOtpMessages_ReturnsExpectedCode(string title, string body, string expected)
     {
         var actual = OtpExtractor.Extract(title, body);
@@ -26,9 +32,20 @@ public sealed class OtpExtractorTests
     [InlineData("10687223131600130", "【淘宝闪购】你的订单超时权益已赔付2元可叠加红包")]
     [InlineData("Deploy", "Build #12345 succeeded in 42s")]
     [InlineData("106831321051384", "普通通知，没有关键词 123456")]
+    [InlineData("Security", "Verification code expires in 15min over TLS13")]
+    [InlineData("[Supabase] 登录验证链接", "验证链接：[Confirm signup](https://auth.example.com/verify?code=482910&type=magiclink)\n来源：Supabase")]
     public void Extract_NonOtpMessages_ReturnsNull(string title, string body)
     {
         var actual = OtpExtractor.Extract(title, body);
         Assert.Null(actual);
+    }
+
+    [Theory]
+    [InlineData("PEAA20264403Q000F0")]
+    [InlineData("TLS13")]
+    [InlineData("15min")]
+    public void IsValidCode_RejectsNonOtpTokens(string token)
+    {
+        Assert.False(OtpExtractor.IsValidCode(token));
     }
 }
