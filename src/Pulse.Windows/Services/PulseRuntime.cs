@@ -33,14 +33,14 @@ public sealed record MessageViewItem(
         }
     }
 
-    public static MessageViewItem From(PulseMessage m) => new(
+    public static MessageViewItem From(PulseMessage m, IReadOnlyList<string>? customExtractPatterns = null) => new(
         Id: m.Id,
         Channel: string.IsNullOrWhiteSpace(m.Channel) ? "general" : m.Channel,
         Title: m.Title,
         Body: m.Body ?? "",
         Priority: m.Priority,
         Status: m.Status,
-        ExtractedOtp: OtpExtractor.Extract(m.Title, m.Body),
+        ExtractedOtp: OtpExtractor.Extract(m.Title, m.Body, customExtractPatterns),
         CreatedAtLocal: m.CreatedAtUtc?.ToLocalTime());
 }
 
@@ -314,7 +314,25 @@ public sealed class PulseRuntime : IAsyncDisposable
         _settingsStore.Save(Settings);
         StartupManager.SetLaunchAtStartup(Settings.LaunchAtStartup);
         _hotkeyService.SetEnabled(Settings.EnableGlobalHotkey);
+        ReevaluateCachedMessages();
         NotifyStateUpdated();
+    }
+
+    private void ReevaluateCachedMessages()
+    {
+        var patterns = Settings.CustomExtractPatterns;
+        RunOnUi(() =>
+        {
+            for (var i = 0; i < Messages.Count; i++)
+            {
+                var cur = Messages[i];
+                var nextOtp = OtpExtractor.Extract(cur.Title, cur.Body, patterns);
+                if (!string.Equals(cur.ExtractedOtp, nextOtp, StringComparison.Ordinal))
+                {
+                    Messages[i] = cur with { ExtractedOtp = nextOtp };
+                }
+            }
+        });
     }
 
     public void PauseNotifications(TimeSpan? duration)
@@ -367,7 +385,7 @@ public sealed class PulseRuntime : IAsyncDisposable
             }
 
             var latestWithOtp = page.Messages
-                .Select(m => (Message: m, Otp: OtpExtractor.Extract(m.Title, m.Body)))
+                .Select(m => (Message: m, Otp: OtpExtractor.Extract(m.Title, m.Body, Settings.CustomExtractPatterns)))
                 .FirstOrDefault(x => x.Otp is not null);
             if (latestWithOtp.Otp is not null && string.IsNullOrEmpty(LatestOtp))
             {
@@ -380,7 +398,7 @@ public sealed class PulseRuntime : IAsyncDisposable
                 Messages.Clear();
                 foreach (var m in page.Messages)
                 {
-                    Messages.Add(MessageViewItem.From(m));
+                    Messages.Add(MessageViewItem.From(m, Settings.CustomExtractPatterns));
                 }
             });
 
@@ -559,7 +577,7 @@ public sealed class PulseRuntime : IAsyncDisposable
 
     private void UpsertMessageInUi(PulseMessage message)
     {
-        var item = MessageViewItem.From(message);
+        var item = MessageViewItem.From(message, Settings.CustomExtractPatterns);
         RunOnUi(() =>
         {
             var existingIndex = -1;

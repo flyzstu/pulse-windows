@@ -30,7 +30,7 @@ public static class MessageFilter
             return new NotificationDecision(false, null, false);
         }
 
-        var otp = OtpExtractor.Extract(message.Title, message.Body);
+        var otp = OtpExtractor.Extract(message.Title, message.Body, settings.CustomExtractPatterns);
 
         if (settings.AreNotificationsPaused(nowUtc))
         {

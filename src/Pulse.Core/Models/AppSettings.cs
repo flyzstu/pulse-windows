@@ -39,6 +39,12 @@ public sealed class AppSettings
     public List<string> AutoCopyChannels { get; set; } = new();
 
     /// <summary>
+    /// Custom regex patterns (one per entry, Unicode/Chinese supported) evaluated before the built-in OTP rules.
+    /// Extracts named group (?&lt;code&gt;...), else group 1, else full match.
+    /// </summary>
+    public List<string> CustomExtractPatterns { get; set; } = new();
+
+    /// <summary>
     /// Only auto-copy OTP if message age is within this threshold (seconds).
     /// Prevents catch-up/replay messages after sleep from overwriting the clipboard.
     /// </summary>

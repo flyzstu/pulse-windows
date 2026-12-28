@@ -3,11 +3,13 @@ using System.Text.RegularExpressions;
 namespace Pulse.Core.Otp;
 
 /// <summary>
-/// Extracts 4-8 digit numeric or context-bound alphanumeric SMS/email verification codes from Pulse notifications.
-/// Ported directly from pulse-android's OtpExtractor.kt for identical behavior.
+/// Extracts verification codes or custom regex matches (supporting Unicode/Chinese characters)
+/// from Pulse notifications. Built-in rules support 4-8 digit numeric and context-bound alphanumeric codes.
 /// </summary>
 public static partial class OtpExtractor
 {
+    private static readonly TimeSpan CustomRegexTimeout = TimeSpan.FromMilliseconds(150);
+
     private const string KeywordsPattern =
         @"(验证码|校验码|动态码|动态密码|确认码|安全码|登录码|短信码|随机码|激活码|口令|steam\s*guard|verification\s*code|security\s*code|login\s*code|sign[- ]?in\s*code|passcode|one[- ]?time(?:\s*code|\s*password)?|\botp\b|\bcode\b|\bpin\b)";
 
@@ -63,8 +65,20 @@ public static partial class OtpExtractor
         @"(?:^|\n)\s*验证码[：:]\s*([A-Z0-9]{3,5}-[A-Z0-9]{3,5}|[A-Z0-9]{4,10})\s*(?:\r?\n|$)",
         RegexOptions.Compiled);
 
-    public static string? Extract(string? title, string? body)
+    public static string? Extract(string? title, string? body) =>
+        Extract(title, body, customPatterns: null);
+
+    public static string? Extract(string? title, string? body, IReadOnlyList<string>? customPatterns)
     {
+        if (customPatterns is { Count: > 0 })
+        {
+            var custom = ExtractByCustomPatterns(title, body, customPatterns);
+            if (custom is not null)
+            {
+                return custom;
+            }
+        }
+
         var isSteam = (!string.IsNullOrEmpty(title) && title.Contains("steam", StringComparison.OrdinalIgnoreCase)) ||
                       (!string.IsNullOrEmpty(body) && body.Contains("steam", StringComparison.OrdinalIgnoreCase));
 
@@ -75,6 +89,28 @@ public static partial class OtpExtractor
         }
 
         return ExtractFromText(title, isSteam);
+    }
+
+    /// <summary>
+    /// Validates a user-supplied regex pattern (Unicode/Chinese supported).
+    /// Returns null if valid, otherwise an error message.
+    /// </summary>
+    public static string? ValidatePattern(string pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+        {
+            return null;
+        }
+
+        try
+        {
+            _ = new Regex(pattern.Trim(), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, CustomRegexTimeout);
+            return null;
+        }
+        catch (ArgumentException ex)
+        {
+            return ex.Message;
+        }
     }
 
     public static bool IsValidCode(string? code)
@@ -88,6 +124,87 @@ public static partial class OtpExtractor
             return true;
         }
         return IsValidAlphanumericCode(code, allowSteamFiveLetters: true);
+    }
+
+    private static string? ExtractByCustomPatterns(string? title, string? body, IReadOnlyList<string> patterns)
+    {
+        foreach (var raw in patterns)
+        {
+            var pattern = raw?.Trim();
+            if (string.IsNullOrEmpty(pattern))
+            {
+                continue;
+            }
+
+            Regex regex;
+            try
+            {
+                regex = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, CustomRegexTimeout);
+            }
+            catch (ArgumentException)
+            {
+                continue;
+            }
+
+            var fromBody = MatchWithRegex(regex, body);
+            if (fromBody is not null)
+            {
+                return fromBody;
+            }
+
+            var fromTitle = MatchWithRegex(regex, title);
+            if (fromTitle is not null)
+            {
+                return fromTitle;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? MatchWithRegex(Regex regex, string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        Match match;
+        try
+        {
+            match = regex.Match(text);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+
+        if (!match.Success)
+        {
+            return null;
+        }
+
+        string? value = null;
+        var namedCode = match.Groups["code"];
+        if (namedCode.Success)
+        {
+            value = namedCode.Value;
+        }
+        else if (match.Groups.Count > 1)
+        {
+            for (var i = 1; i < match.Groups.Count; i++)
+            {
+                if (match.Groups[i].Success)
+                {
+                    value = match.Groups[i].Value;
+                    break;
+                }
+            }
+        }
+
+        value ??= match.Value;
+        var trimmed = value.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
 
     private static string? ExtractFromText(string? rawText, bool isSteam)

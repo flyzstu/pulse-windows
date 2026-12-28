@@ -124,6 +124,32 @@ public sealed class MessageFilterAndDeduperTests
     }
 
     [Fact]
+    public void Evaluate_CustomChineseRegexWithOnlyOtpNotifications_ToastsAndAutoCopies()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var settings = new AppSettings
+        {
+            OnlyOtpNotifications = true,
+            AutoCopyOtp = true,
+            CustomExtractPatterns = new List<string> { @"取件码[：:\s]*([0-9A-Za-z-]+)" },
+        };
+
+        var pickupMsg = new PulseMessage(
+            Id: "m-pickup",
+            Title: "106550450012648",
+            Body: "【欢猫驿站】请凭取件码396947到智能柜取件",
+            Channel: "imessage",
+            Priority: "high",
+            Status: "unread",
+            CreatedAt: now.ToString("O"));
+
+        var decision = MessageFilter.Evaluate(pickupMsg, settings, now);
+        Assert.True(decision.ShouldToast);
+        Assert.Equal("396947", decision.ExtractedOtp);
+        Assert.True(decision.ShouldAutoCopyOtp);
+    }
+
+    [Fact]
     public void Deduper_EvictsOldestBeyondCapacity()
     {
         var deduper = new NotificationDeduper(capacity: 16);

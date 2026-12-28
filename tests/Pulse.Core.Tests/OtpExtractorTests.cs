@@ -48,4 +48,43 @@ public sealed class OtpExtractorTests
     {
         Assert.False(OtpExtractor.IsValidCode(token));
     }
+
+    [Fact]
+    public void Extract_CustomChineseRegexPatterns_ExtractsGroupOrNamedCodeOrChineseChars()
+    {
+        var patterns = new[]
+        {
+            @"取件码[：:\s]*([0-9A-Za-z-]+)",
+            @"暗号[：:](?<code>[\u4e00-\u9fa5]+)",
+            @"口令【([^】]+)】",
+        };
+
+        Assert.Equal(
+            "396947",
+            OtpExtractor.Extract("106550450012648", "【欢猫驿站】快递员提醒您，请凭取件码396947到智能柜取件", patterns));
+
+        Assert.Equal(
+            "天王盖地虎",
+            OtpExtractor.Extract("系统通知", "今日暗号：天王盖地虎，请查收", patterns));
+
+        Assert.Equal(
+            "芝麻开门2026",
+            OtpExtractor.Extract("活动", "输入口令【芝麻开门2026】即可领取", patterns));
+    }
+
+    [Fact]
+    public void Extract_CustomPatternFullMatchAndInvalidPatternFallback()
+    {
+        var patterns = new[]
+        {
+            @"[invalid(",
+            @"[\u4e00-\u9fa5]{2}\d{4}",
+        };
+
+        Assert.Equal("取件8899", OtpExtractor.Extract("通知", "请凭 取件8899 领取", patterns));
+        Assert.Equal("601910", OtpExtractor.Extract("1068", "您的验证码为：601910", patterns));
+
+        Assert.NotNull(OtpExtractor.ValidatePattern("[invalid("));
+        Assert.Null(OtpExtractor.ValidatePattern(@"取件码[：:\s]*([\u4e00-\u9fa5A-Za-z0-9]+)"));
+    }
 }

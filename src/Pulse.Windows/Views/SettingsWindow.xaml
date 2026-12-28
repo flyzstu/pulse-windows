@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Pulse Windows 设置"
         Icon="pack://application:,,,/Assets/pulse.ico"
-        Width="520"
-        Height="640"
+        Width="540"
+        Height="740"
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize"
         Background="#F8FAFC">
@@ -50,7 +50,22 @@
                     <CheckBox x:Name="AutoCopyCheck" Content="收到验证码自动复制到剪贴板（支持直接 Ctrl+V）" Margin="0,0,0,8" />
                     <TextBlock Text="仅对以下频道自动复制（逗号分隔，留空表示所有启用频道，例如 imessage）："
                                FontSize="11.5" Foreground="#475569" Margin="0,0,0,4" />
-                    <TextBox x:Name="AutoCopyChannelsBox" Height="30" Padding="8,4" Margin="0,0,0,8" />
+                    <TextBox x:Name="AutoCopyChannelsBox" Height="30" Padding="8,4" Margin="0,0,0,10" />
+
+                    <TextBlock Text="自定义正则提取规则（每行一条，支持中文与捕获组，优先于内置规则）："
+                               FontSize="11.5" Foreground="#475569" Margin="0,0,0,4" />
+                    <TextBox x:Name="CustomExtractPatternsBox"
+                             Height="78"
+                             Padding="8,5"
+                             AcceptsReturn="True"
+                             VerticalScrollBarVisibility="Auto"
+                             TextWrapping="NoWrap"
+                             FontFamily="Consolas, Microsoft YaHei UI"
+                             FontSize="12"
+                             Margin="0,0,0,4" />
+                    <TextBlock Text="示例：取件码[：:\s]*([0-9A-Za-z-]+) 或 暗号[：:]([\u4e00-\u9fa5]+)。含括号时取第 1 捕获组或 (?&lt;code&gt;...)，无括号取整段匹配。"
+                               FontSize="10.5" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,8" />
+
                     <CheckBox x:Name="HotkeyCheck" Content="启用全局快捷键 Ctrl+Alt+V 重新复制最新验证码" />
                 </StackPanel>
             </Border>

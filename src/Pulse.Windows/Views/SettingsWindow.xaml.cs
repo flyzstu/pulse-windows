@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Pulse.Core.Models;
+using Pulse.Core.Otp;
 using Pulse.Windows.Services;
 
 namespace Pulse.Windows.Views;
@@ -24,6 +25,7 @@ public partial class SettingsWindow : Window
         OnlyOtpCheck.IsChecked = s.OnlyOtpNotifications;
         AutoCopyCheck.IsChecked = s.AutoCopyOtp;
         AutoCopyChannelsBox.Text = string.Join(", ", s.AutoCopyChannels);
+        CustomExtractPatternsBox.Text = string.Join(Environment.NewLine, s.CustomExtractPatterns);
         HotkeyCheck.IsChecked = s.EnableGlobalHotkey;
         EnabledChannelsBox.Text = string.Join(", ", s.EnabledChannels);
         StartupCheck.IsChecked = s.LaunchAtStartup || StartupManager.IsLaunchAtStartupEnabled();
@@ -131,6 +133,18 @@ public partial class SettingsWindow : Window
 
     private void OnSaveClick(object sender, RoutedEventArgs e)
     {
+        var customPatterns = ParseLines(CustomExtractPatternsBox.Text);
+        for (var i = 0; i < customPatterns.Count; i++)
+        {
+            var err = OtpExtractor.ValidatePattern(customPatterns[i]);
+            if (err is not null)
+            {
+                SaveFeedbackText.Foreground = System.Windows.Media.Brushes.Crimson;
+                SaveFeedbackText.Text = $"第 {i + 1} 条正则语法错误：{err}";
+                return;
+            }
+        }
+
         var updated = new AppSettings
         {
             ServerUrl = ServerUrlBox.Text.Trim().TrimEnd('/'),
@@ -141,6 +155,7 @@ public partial class SettingsWindow : Window
             OnlyOtpNotifications = OnlyOtpCheck.IsChecked == true,
             AutoCopyOtp = AutoCopyCheck.IsChecked == true,
             AutoCopyChannels = ParseCsv(AutoCopyChannelsBox.Text),
+            CustomExtractPatterns = customPatterns,
             AutoCopyMaxAgeSeconds = _runtime.Settings.AutoCopyMaxAgeSeconds,
             LaunchAtStartup = StartupCheck.IsChecked == true,
             EnableGlobalHotkey = HotkeyCheck.IsChecked == true,
@@ -148,6 +163,7 @@ public partial class SettingsWindow : Window
         };
 
         _runtime.SaveSettings(updated);
+        SaveFeedbackText.Foreground = System.Windows.Media.Brushes.ForestGreen;
         SaveFeedbackText.Text = "设置已保存";
     }
 
@@ -169,5 +185,11 @@ public partial class SettingsWindow : Window
     private static List<string> ParseCsv(string raw) =>
         raw.Split(new[] { ',', '，', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private static List<string> ParseLines(string raw) =>
+        raw.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Where(line => !string.IsNullOrEmpty(line))
             .ToList();
 }
