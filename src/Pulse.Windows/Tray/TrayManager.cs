@@ -30,6 +30,7 @@ public sealed class TrayManager : IDisposable
     private const uint TrayIconId = 1;
 
     private readonly PulseRuntime _runtime;
+    private readonly UpdateService _updateService;
     private readonly HwndSource _sink;
     private readonly uint _taskbarCreatedMsg;
 
@@ -37,6 +38,7 @@ public sealed class TrayManager : IDisposable
     private readonly MenuItem _statusItem;
     private readonly MenuItem _copyOtpItem;
     private readonly MenuItem _pauseItem;
+    private readonly MenuItem _updateItem;
 
     private IntPtr _currentIconHandle;
     private bool _iconAdded;
@@ -44,11 +46,13 @@ public sealed class TrayManager : IDisposable
 
     public event Action? ToggleFlyoutRequested;
     public event Action? OpenSettingsRequested;
+    public event Action? CheckUpdateRequested;
     public event Action? ExitRequested;
 
-    public TrayManager(PulseRuntime runtime)
+    public TrayManager(PulseRuntime runtime, UpdateService updateService)
     {
         _runtime = runtime;
+        _updateService = updateService;
         _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
 
         var parameters = new HwndSourceParameters("PulseWindowsTraySink")
@@ -80,6 +84,9 @@ public sealed class TrayManager : IDisposable
         var settingsItem = new MenuItem { Header = "设置..." };
         settingsItem.Click += (_, _) => OpenSettingsRequested?.Invoke();
 
+        _updateItem = new MenuItem { Header = $"检查更新 (v{UpdateService.CurrentVersion})" };
+        _updateItem.Click += (_, _) => CheckUpdateRequested?.Invoke();
+
         var exitItem = new MenuItem { Header = "退出 Pulse" };
         exitItem.Click += (_, _) => ExitRequested?.Invoke();
 
@@ -92,11 +99,21 @@ public sealed class TrayManager : IDisposable
         _menu.Items.Add(_pauseItem);
         _menu.Items.Add(reconnectItem);
         _menu.Items.Add(settingsItem);
+        _menu.Items.Add(_updateItem);
         _menu.Items.Add(new Separator());
         _menu.Items.Add(exitItem);
 
         _runtime.StateUpdated += RefreshUi;
+        _updateService.UpdateFound += OnUpdateFound;
         RefreshUi();
+    }
+
+    private void OnUpdateFound(Pulse.Core.Updates.UpdateCheckResult result)
+    {
+        System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            _updateItem.Header = $"发现新版本 {result.LatestVersion} · 点击升级";
+        });
     }
 
     private void OnTogglePause(object sender, RoutedEventArgs e)
@@ -216,6 +233,7 @@ public sealed class TrayManager : IDisposable
         _disposed = true;
 
         _runtime.StateUpdated -= RefreshUi;
+        _updateService.UpdateFound -= OnUpdateFound;
 
         if (_iconAdded)
         {

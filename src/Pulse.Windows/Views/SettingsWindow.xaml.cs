@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Pulse.Core.Models;
 using Pulse.Core.Otp;
+using Pulse.Core.Updates;
 using Pulse.Windows.Services;
 
 namespace Pulse.Windows.Views;
@@ -9,13 +10,32 @@ namespace Pulse.Windows.Views;
 public partial class SettingsWindow : Window
 {
     private readonly PulseRuntime _runtime;
+    private readonly UpdateService _updateService;
+    private UpdateCheckResult? _pendingUpdate;
 
-    public SettingsWindow(PulseRuntime runtime)
+    public SettingsWindow(PulseRuntime runtime, UpdateService updateService)
     {
         InitializeComponent();
         _runtime = runtime;
+        _updateService = updateService;
         _runtime.StateUpdated += RefreshAccountState;
+        _updateService.UpdateFound += OnUpdateFound;
+
+        var flavor = UpdateService.IsStandaloneBuild ? "standalone" : "lite";
+        VersionText.Text = $"当前版本：v{UpdateService.CurrentVersion} ({flavor})";
         LoadFromSettings();
+    }
+
+    private void OnUpdateFound(UpdateCheckResult result)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            _pendingUpdate = result;
+            UpdateStatusText.Text = $"发现新版本 {result.LatestVersion}，可一键升级";
+            UpdateActionBtn.Content = $"立即升级 {result.LatestVersion}";
+            UpdateActionBtn.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(37, 99, 235));
+            UpdateActionBtn.Foreground = System.Windows.Media.Brushes.White;
+        });
     }
 
     public void LoadFromSettings()
@@ -170,6 +190,44 @@ public partial class SettingsWindow : Window
     private void OnCloseClick(object sender, RoutedEventArgs e)
     {
         Hide();
+    }
+
+    private async void OnUpdateActionClick(object sender, RoutedEventArgs e)
+    {
+        UpdateActionBtn.IsEnabled = false;
+        try
+        {
+            if (_pendingUpdate is { HasUpdate: true } ready)
+            {
+                var err = await _updateService.DownloadAndInstallAsync(
+                    ready,
+                    status => Dispatcher.InvokeAsync(() => UpdateStatusText.Text = status));
+                if (err is not null)
+                {
+                    UpdateStatusText.Text = err;
+                }
+                return;
+            }
+
+            UpdateStatusText.Text = "正在检查 GitHub 最新版本...";
+            var result = await _updateService.CheckForUpdatesAsync();
+            if (result.HasUpdate)
+            {
+                OnUpdateFound(result);
+            }
+            else
+            {
+                UpdateStatusText.Text = $"已是最新版本（v{UpdateService.CurrentVersion}）";
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText.Text = $"检查更新失败：{ex.Message}";
+        }
+        finally
+        {
+            UpdateActionBtn.IsEnabled = true;
+        }
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)

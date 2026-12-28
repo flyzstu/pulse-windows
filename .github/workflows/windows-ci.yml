@@ -12,20 +12,39 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
       - name: Setup .NET 8
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
 
+      - name: Install WiX Toolset
+        run: dotnet tool install --global wix --version 5.0.2
+
       - name: Run unit tests
         run: dotnet test tests/Pulse.Core.Tests/Pulse.Core.Tests.csproj -c Release
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $v = $env:GITHUB_REF -replace '^refs/tags/v', ''
+          } else {
+            $xml = [xml](Get-Content Directory.Build.props)
+            $v = $xml.Project.PropertyGroup.Version.Trim()
+          }
+          $v = ($v -split '-')[0]
+          Write-Host "Resolved version: $v"
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Publish standalone compressed win-x64
         run: |
           dotnet publish src/Pulse.Windows/Pulse.Windows.csproj `
             -c Release -r win-x64 --self-contained true `
+            -p:Version=${{ steps.ver.outputs.version }} `
+            -p:DefineConstants=PULSE_STANDALONE `
             -p:PublishSingleFile=true `
             -p:EnableCompressionInSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
@@ -36,18 +55,41 @@ jobs:
         run: |
           dotnet publish src/Pulse.Windows/Pulse.Windows.csproj `
             -c Release -r win-x64 --self-contained false `
+            -p:Version=${{ steps.ver.outputs.version }} `
             -p:PublishSingleFile=true `
             -p:DebugType=none -p:DebugSymbols=false `
             -o dist/lite
 
-      - name: Assemble release files & SHA256
+      - name: Build MSI installers (WiX v5)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/release | Out-Null
+          $ver = "${{ steps.ver.outputs.version }}"
+          $icon = (Resolve-Path src/Pulse.Windows/Assets/pulse.ico).Path
+          $standaloneExe = (Resolve-Path dist/standalone/PulseWindows.exe).Path
+          $liteExe = (Resolve-Path dist/lite/PulseWindows.exe).Path
+
+          wix build installer/PulseWindows.wxs `
+            -arch x64 `
+            -d AppVersion=$ver `
+            -d IconPath="$icon" `
+            -d SourceExe="$standaloneExe" `
+            -o dist/release/PulseWindows-win-x64-standalone.msi
+
+          wix build installer/PulseWindows.wxs `
+            -arch x64 `
+            -d AppVersion=$ver `
+            -d IconPath="$icon" `
+            -d SourceExe="$liteExe" `
+            -o dist/release/PulseWindows-win-x64-lite.msi
+
+      - name: Assemble release files & SHA256
+        shell: pwsh
+        run: |
           Copy-Item dist/standalone/PulseWindows.exe dist/release/PulseWindows-win-x64-standalone.exe
           Copy-Item dist/lite/PulseWindows.exe dist/release/PulseWindows-win-x64-lite.exe
 
-          Get-ChildItem dist/release/*.exe | ForEach-Object {
+          Get-ChildItem dist/release/*.msi, dist/release/*.exe | Sort-Object Name | ForEach-Object {
             $mb = [math]::Round($_.Length / 1MB, 2)
             Write-Host "$($_.Name): $mb MB"
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
@@ -57,26 +99,31 @@ jobs:
           Get-Content dist/release/SHA256SUMS.txt
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: pulse-windows-win-x64
           path: |
+            dist/release/PulseWindows-win-x64-standalone.msi
+            dist/release/PulseWindows-win-x64-lite.msi
             dist/release/PulseWindows-win-x64-standalone.exe
             dist/release/PulseWindows-win-x64-lite.exe
             dist/release/SHA256SUMS.txt
 
       - name: Publish Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@v2
         with:
           body: |
-            ### 下载说明（两个版本功能完全一致）
+            ### 下载说明（推荐 MSI 安装包，支持覆盖升级与应用内一键更新）
 
-            - **`PulseWindows-win-x64-lite.exe`（轻量版，推荐，仅几 MB）**：需要系统已安装 [.NET 8 Desktop Runtime (x64)](https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe)（微软官方直链；若未安装，首次双击会自动弹出官方安装引导）。
-            - **`PulseWindows-win-x64-standalone.exe`（自包含免环境版，已开启单文件压缩）**：无需安装任何运行时，下载双击即跑。
+            - **`PulseWindows-win-x64-lite.msi`（轻量 MSI 安装包，推荐）**：免管理员权限安装到当前用户目录并创建开始菜单快捷方式；需要 [.NET 8 Desktop Runtime (x64)](https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe)。
+            - **`PulseWindows-win-x64-standalone.msi`（自包含 MSI 安装包）**：内置完整运行时，无需预装 .NET，支持无缝覆盖升级。
+            - 同时提供绿色单文件 `PulseWindows-win-x64-lite.exe` / `PulseWindows-win-x64-standalone.exe`。
 
-            > 校验文件见 `SHA256SUMS.txt`。
+            > 应用启动后会自动检测 GitHub Releases 新版本，也可在托盘菜单或设置页点击 **「检查更新 / 立即升级」** 自动下载校验 SHA256 并通过 MSI 完成覆盖升级与自动重启。校验文件见 `SHA256SUMS.txt`。
           files: |
+            dist/release/PulseWindows-win-x64-standalone.msi
+            dist/release/PulseWindows-win-x64-lite.msi
             dist/release/PulseWindows-win-x64-standalone.exe
             dist/release/PulseWindows-win-x64-lite.exe
             dist/release/SHA256SUMS.txt

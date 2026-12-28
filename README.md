@@ -25,10 +25,11 @@
 
 ## 下载与安装
 
-前往 [Releases](https://github.com/flyzstu/pulse-windows/releases) 页面下载任意版本（功能完全一致）：
+前往 [Releases](https://github.com/flyzstu/pulse-windows/releases) 页面下载（推荐 MSI 安装包，免管理员权限安装到当前用户目录，支持自动检测更新与一键 MSI 覆盖升级）：
 
-- **`PulseWindows-win-x64-lite.exe`（轻量版，推荐，约 2–5 MB）**：需安装微软官方 [.NET 8 Desktop Runtime (x64)](https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe)（若未安装，双击时会自动弹出安装引导）。
-- **`PulseWindows-win-x64-standalone.exe`（自包含免环境版，已开启单文件压缩）**：无需安装任何依赖，下载双击即跑。
+- **`PulseWindows-win-x64-lite.msi`（轻量 MSI，推荐）**：需安装微软官方 [.NET 8 Desktop Runtime (x64)](https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe)（若未安装，首次启动会自动弹出安装引导）。
+- **`PulseWindows-win-x64-standalone.msi`（自包含 MSI）**：无需安装任何依赖，双击安装即用。
+- 同时也提供绿色免安装单文件 `PulseWindows-win-x64-lite.exe` / `PulseWindows-win-x64-standalone.exe`。
 
 ## 构建与测试
 

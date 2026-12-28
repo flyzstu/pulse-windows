@@ -11,6 +11,7 @@ public partial class App : System.Windows.Application
     private ToastService? _toastService;
     private GlobalHotkeyService? _hotkeyService;
     private PulseRuntime? _runtime;
+    private UpdateService? _updateService;
     private TrayManager? _trayManager;
     private FlyoutWindow? _flyoutWindow;
     private SettingsWindow? _settingsWindow;
@@ -36,13 +37,21 @@ public partial class App : System.Windows.Application
         _toastService = new ToastService();
         _hotkeyService = new GlobalHotkeyService();
         _runtime = new PulseRuntime(settingsStore, secretStore, _toastService, _hotkeyService);
+        _updateService = new UpdateService(() => Dispatcher.InvokeAsync(() => _ = ExitGracefullyAsync()));
+        _updateService.UpdateFound += result =>
+        {
+            _toastService.ShowSimpleToast(
+                $"发现 Pulse Windows {result.LatestVersion}",
+                "右键托盘图标或打开设置即可一键 MSI 升级");
+        };
 
         _flyoutWindow = new FlyoutWindow(_runtime, OpenSettings);
-        _settingsWindow = new SettingsWindow(_runtime);
+        _settingsWindow = new SettingsWindow(_runtime, _updateService);
 
-        _trayManager = new TrayManager(_runtime);
+        _trayManager = new TrayManager(_runtime, _updateService);
         _trayManager.ToggleFlyoutRequested += ToggleFlyout;
         _trayManager.OpenSettingsRequested += OpenSettings;
+        _trayManager.CheckUpdateRequested += () => _ = CheckUpdateFromTrayAsync();
         _trayManager.ExitRequested += () => _ = ExitGracefullyAsync();
 
         _ipc.MessageReceived += msg => Dispatcher.InvokeAsync(() => _ = HandleIpcMessageAsync(msg));
@@ -59,6 +68,56 @@ public partial class App : System.Windows.Application
         if (!_runtime.IsLoggedIn)
         {
             OpenSettings();
+        }
+
+        // Silent background update check 15s after launch.
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15));
+            try
+            {
+                if (_updateService is not null)
+                {
+                    await _updateService.CheckForUpdatesAsync();
+                }
+            }
+            catch
+            {
+                // Ignore transient network errors on background update check.
+            }
+        });
+    }
+
+    private async Task CheckUpdateFromTrayAsync()
+    {
+        if (_updateService is null) return;
+
+        if (_updateService.LatestResult is { HasUpdate: true } pending)
+        {
+            OpenSettings();
+            var err = await _updateService.DownloadAndInstallAsync(pending);
+            if (err is not null)
+            {
+                _toastService?.ShowSimpleToast("更新失败", err);
+            }
+            return;
+        }
+
+        try
+        {
+            var res = await _updateService.CheckForUpdatesAsync();
+            if (res.HasUpdate)
+            {
+                OpenSettings();
+            }
+            else
+            {
+                _toastService?.ShowSimpleToast("已是最新版本", $"当前版本 v{UpdateService.CurrentVersion} 已是最新");
+            }
+        }
+        catch (Exception ex)
+        {
+            _toastService?.ShowSimpleToast("检查更新失败", ex.Message);
         }
     }
 
@@ -113,6 +172,7 @@ public partial class App : System.Windows.Application
     private async Task ExitGracefullyAsync()
     {
         _trayManager?.Dispose();
+        _updateService?.Dispose();
         _hotkeyService?.Dispose();
         _toastService?.Dispose();
         if (_runtime is not null)
