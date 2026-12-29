@@ -46,6 +46,21 @@ public static class MessageFilter
             return new NotificationDecision(false, otp, false);
         }
 
+        var messageTags = message.Tags ?? Array.Empty<string>();
+        if (settings.MutedTags.Count > 0 &&
+            messageTags.Any(mt => settings.MutedTags.Any(muted =>
+                string.Equals(mt, muted.TrimStart('#'), StringComparison.OrdinalIgnoreCase))))
+        {
+            return new NotificationDecision(false, otp, false);
+        }
+
+        if (settings.EnabledTags.Count > 0 &&
+            !messageTags.Any(mt => settings.EnabledTags.Any(enabled =>
+                string.Equals(mt, enabled.TrimStart('#'), StringComparison.OrdinalIgnoreCase))))
+        {
+            return new NotificationDecision(false, otp, false);
+        }
+
         if (PriorityRank(message.Priority) < PriorityRank(settings.MinPriority))
         {
             return new NotificationDecision(false, otp, false);
@@ -63,6 +78,10 @@ public static class MessageFilter
                                          settings.AutoCopyChannels.Any(c =>
                                              string.Equals(c, message.Channel, StringComparison.OrdinalIgnoreCase));
 
+            var autoCopyTagAllowed = settings.AutoCopyTags.Count == 0 ||
+                                     messageTags.Any(mt => settings.AutoCopyTags.Any(allowed =>
+                                         string.Equals(mt, allowed.TrimStart('#'), StringComparison.OrdinalIgnoreCase)));
+
             var isFresh = true;
             if (settings.AutoCopyMaxAgeSeconds > 0 && message.CreatedAtUtc is { } createdUtc)
             {
@@ -70,7 +89,7 @@ public static class MessageFilter
                 isFresh = age <= TimeSpan.FromSeconds(settings.AutoCopyMaxAgeSeconds);
             }
 
-            shouldAutoCopy = autoCopyChannelAllowed && isFresh;
+            shouldAutoCopy = autoCopyChannelAllowed && autoCopyTagAllowed && isFresh;
         }
 
         return new NotificationDecision(true, otp, shouldAutoCopy);

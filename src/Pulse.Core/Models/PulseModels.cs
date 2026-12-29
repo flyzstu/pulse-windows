@@ -48,6 +48,7 @@ public sealed record PulseMessage(
     [property: JsonPropertyName("status")] string Status = "unread",
     [property: JsonPropertyName("starred")] bool Starred = false,
     [property: JsonPropertyName("dedup_key")] string? DedupKey = null,
+    [property: JsonPropertyName("tags")] IReadOnlyList<string>? Tags = null,
     [property: JsonPropertyName("reply_count")] long ReplyCount = 0,
     [property: JsonPropertyName("payload")] JsonObject? Payload = null,
     [property: JsonPropertyName("created_at")] string CreatedAt = "",
@@ -82,13 +83,24 @@ public sealed record UpdateMessageRequest(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     bool? Starred = null);
 
+public sealed record TagSummary(
+    [property: JsonPropertyName("tag")] string Tag,
+    [property: JsonPropertyName("total")] long Total = 0,
+    [property: JsonPropertyName("unread")] long Unread = 0);
+
+public sealed record TagListEnvelope(
+    [property: JsonPropertyName("data")] List<TagSummary> Data);
+
 public sealed record MarkAllReadRequest(
     [property: JsonPropertyName("channel")]
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? Channel = null,
     [property: JsonPropertyName("priority")]
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? Priority = null);
+    string? Priority = null,
+    [property: JsonPropertyName("tag")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Tag = null);
 
 public sealed record MarkAllReadResult(
     [property: JsonPropertyName("updated")] int Updated = 0);

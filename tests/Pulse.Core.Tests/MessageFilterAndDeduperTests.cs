@@ -150,6 +150,40 @@ public sealed class MessageFilterAndDeduperTests
     }
 
     [Fact]
+    public void Evaluate_TagFiltersAndAutoCopyTags_WorkAsExpected()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var msg = new PulseMessage(
+            Id: "m-tags",
+            Title: "招商银行",
+            Body: "您的验证码为 482910",
+            Channel: "personal",
+            Priority: "normal",
+            Status: "unread",
+            Tags: new[] { "sms", "sim1", "otp" },
+            CreatedAt: now.ToString("O"));
+
+        var mutedSettings = new AppSettings { MutedTags = new List<string> { "#sms" } };
+        var mutedDecision = MessageFilter.Evaluate(msg, mutedSettings, now);
+        Assert.False(mutedDecision.ShouldToast);
+
+        var allowSettings = new AppSettings
+        {
+            EnabledTags = new List<string> { "sms" },
+            AutoCopyTags = new List<string> { "bank" },
+            AutoCopyOtp = true,
+        };
+        var allowDecision = MessageFilter.Evaluate(msg, allowSettings, now);
+        Assert.True(allowDecision.ShouldToast);
+        Assert.Equal("482910", allowDecision.ExtractedOtp);
+        Assert.False(allowDecision.ShouldAutoCopyOtp);
+
+        allowSettings.AutoCopyTags = new List<string> { "#otp" };
+        var copyDecision = MessageFilter.Evaluate(msg, allowSettings, now);
+        Assert.True(copyDecision.ShouldAutoCopyOtp);
+    }
+
+    [Fact]
     public void Deduper_EvictsOldestBeyondCapacity()
     {
         var deduper = new NotificationDeduper(capacity: 16);

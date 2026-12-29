@@ -17,6 +17,21 @@ public sealed class AppSettings
     public List<string> EnabledChannels { get; set; } = new();
 
     /// <summary>
+    /// Optional tag allowlist for desktop notifications. Empty means all tags allowed.
+    /// </summary>
+    public List<string> EnabledTags { get; set; } = new();
+
+    /// <summary>
+    /// Messages carrying any tag in this list will not pop a desktop Toast.
+    /// </summary>
+    public List<string> MutedTags { get; set; } = new();
+
+    /// <summary>
+    /// Optional tag allowlist for automatic OTP clipboard copy. Empty means all tags allowed.
+    /// </summary>
+    public List<string> AutoCopyTags { get; set; } = new();
+
+    /// <summary>
     /// Minimum message priority to pop a Toast notification: low | normal | high | critical.
     /// </summary>
     public string MinPriority { get; set; } = "low";

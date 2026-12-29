@@ -108,8 +108,10 @@ public partial class FlyoutWindow : Window
 
             if (!string.IsNullOrEmpty(keyword))
             {
+                var normalizedTag = keyword.TrimStart('#');
                 return m.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
-                       m.Body.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+                       m.Body.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
+                       m.Tags.Any(t => t.Contains(normalizedTag, StringComparison.OrdinalIgnoreCase));
             }
 
             return true;

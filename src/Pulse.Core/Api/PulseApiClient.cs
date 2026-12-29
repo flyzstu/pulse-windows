@@ -173,12 +173,14 @@ public sealed class PulseApiClient : IDisposable
         string? channel = null,
         string? query = null,
         string? cursor = null,
+        string? tag = null,
         CancellationToken ct = default)
     {
         var parts = new List<string> { $"limit={Math.Clamp(limit, 1, 100)}" };
         if (!string.IsNullOrWhiteSpace(cursor)) parts.Add($"cursor={Uri.EscapeDataString(cursor)}");
         if (!string.IsNullOrWhiteSpace(status) && status != "all") parts.Add($"status={Uri.EscapeDataString(status)}");
         if (!string.IsNullOrWhiteSpace(channel) && channel != "all") parts.Add($"channel={Uri.EscapeDataString(channel)}");
+        if (!string.IsNullOrWhiteSpace(tag) && tag != "all") parts.Add($"tag={Uri.EscapeDataString(tag)}");
         if (!string.IsNullOrWhiteSpace(query)) parts.Add($"q={Uri.EscapeDataString(query)}");
 
         var path = "/api/v1/messages?" + string.Join("&", parts);
@@ -194,14 +196,23 @@ public sealed class PulseApiClient : IDisposable
         return env.Data;
     }
 
-    public async Task<int> MarkAllReadAsync(string? channel = null, CancellationToken ct = default)
+    public async Task<int> MarkAllReadAsync(string? channel = null, string? tag = null, CancellationToken ct = default)
     {
-        var body = string.IsNullOrWhiteSpace(channel)
+        var body = string.IsNullOrWhiteSpace(channel) && string.IsNullOrWhiteSpace(tag)
             ? "{}"
-            : JsonSerializer.Serialize(new MarkAllReadRequest(Channel: channel), JsonOptions);
+            : JsonSerializer.Serialize(new MarkAllReadRequest(Channel: channel, Tag: tag), JsonOptions);
         var env = await SendAsync<MarkAllReadEnvelope>(
             HttpMethod.Post, "/api/v1/messages/mark-all-read", body: body, ct: ct);
         return env.Data.Updated;
+    }
+
+    public async Task<IReadOnlyList<TagSummary>> FetchTagsAsync(string? channel = null, CancellationToken ct = default)
+    {
+        var path = string.IsNullOrWhiteSpace(channel) || channel == "all"
+            ? "/api/v1/tags"
+            : $"/api/v1/tags?channel={Uri.EscapeDataString(channel)}";
+        var env = await SendAsync<TagListEnvelope>(HttpMethod.Get, path, ct: ct);
+        return env.Data ?? new List<TagSummary>();
     }
 
     public async Task<IReadOnlyList<PulseChannel>> FetchChannelsAsync(CancellationToken ct = default)

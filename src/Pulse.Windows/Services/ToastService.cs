@@ -21,9 +21,13 @@ public sealed class ToastService : IDisposable
         try
         {
             var channelLabel = string.IsNullOrWhiteSpace(message.Channel) ? "pulse" : message.Channel;
+            var tagSuffix = message.Tags is { Count: > 0 }
+                ? " · " + string.Join(" ", message.Tags.Take(2).Select(t => $"#{t}"))
+                : "";
+            var scopeLabel = channelLabel + tagSuffix;
             var header = autoCopied && !string.IsNullOrEmpty(extractedOtp)
-                ? $"[{channelLabel}] 已自动复制验证码 {extractedOtp}"
-                : $"[{channelLabel}] {message.Title}";
+                ? $"[{scopeLabel}] 已自动复制验证码 {extractedOtp}"
+                : $"[{scopeLabel}] {message.Title}";
 
             var body = string.IsNullOrWhiteSpace(message.Body) ? message.Title : message.Body.Trim();
             if (body.Length > 260)

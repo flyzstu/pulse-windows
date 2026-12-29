@@ -18,11 +18,13 @@ public sealed record MessageViewItem(
     string Body,
     string Priority,
     string Status,
+    IReadOnlyList<string> Tags,
     string? ExtractedOtp,
     DateTimeOffset? CreatedAtLocal)
 {
     public bool IsUnread => string.Equals(Status, "unread", StringComparison.OrdinalIgnoreCase);
     public bool HasOtp => !string.IsNullOrEmpty(ExtractedOtp);
+    public string TagsLabel => Tags.Count == 0 ? "" : string.Join(" ", Tags.Take(3).Select(t => $"#{t}"));
     public string TimeLabel => CreatedAtLocal?.ToString("MM-dd HH:mm") ?? "";
     public string BodyPreview
     {
@@ -40,6 +42,7 @@ public sealed record MessageViewItem(
         Body: m.Body ?? "",
         Priority: m.Priority,
         Status: m.Status,
+        Tags: m.Tags ?? Array.Empty<string>(),
         ExtractedOtp: OtpExtractor.Extract(m.Title, m.Body, customExtractPatterns),
         CreatedAtLocal: m.CreatedAtUtc?.ToLocalTime());
 }
