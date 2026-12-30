@@ -2,7 +2,13 @@
 
 [Pulse](../pulse) 个人通知中心的 Windows 轻量系统托盘伴侣（C# / .NET 8 WPF）。
 
-专为桌面端接收 Pulse 实时通知与 **iPhone 转发短信验证码自动复制** 打造，零服务端改动（复用 `desktop_pwa` 设备类型与 Pulse 现有 WS/OIDC 协议）。
+专为桌面端接收 Pulse 实时通知与 **短信/邮件验证码自动复制** 打造，零服务端改动（复用 `desktop_pwa` 设备类型与 Pulse 现有 WS/OIDC 协议）。
+
+## 界面预览
+
+> 下图为脱敏示例界面，展示托盘历史浮窗（频道 + `#tag` 双过滤）、Windows 原生 Toast 通知与桌面设置窗口（按标签配置验证码自动复制与弹窗白/黑名单）。
+
+![Pulse Windows 界面预览](docs/screenshots/windows-overview.png)
 
 ## 主要功能
 
@@ -16,7 +22,8 @@
   - 支持「复制验证码」「标为已读」交互按钮与点击浏览器打开详情；
   - 监听 `message.updated` / `message.deleted`，在手机或 Web 端已读后自动撤回桌面通知中心里的对应弹窗。
 - **极简历史浮窗 + 系统托盘**：
-  - 左键托盘图标弹出贴合右下角任务栏的历史浮窗（按频道筛选、搜索、复制验证码/正文、标已读、全部已读）；
+  - 左键托盘图标弹出贴合右下角任务栏的历史浮窗（支持频道 + `#tag` 双过滤、关键词/标签搜索、复制验证码/正文、标已读、全部已读）；
+  - 支持在设置页按频道或 `#tag` 配置弹窗白/黑名单及自动复制验证码标签范围；
   - 右键菜单支持快速复制最新验证码、暂停弹窗 1 小时、立即重连、打开 Web 控制台与开机自启。
 - **双轨安全登录**：
   - 支持浏览器 OIDC 一键登录（自动在 `HKCU\Software\Classes\pulse` 注册 `pulse://` 协议回跳，免管理员权限）；
@@ -56,4 +63,4 @@ dotnet publish src/Pulse.Windows/Pulse.Windows.csproj \
 1. 双击运行 `PulseWindows.exe`，首次启动会自动弹出设置窗口；
 2. 填入你的 Pulse 服务地址（如 `https://pulse.example.com:8443`）；
 3. 点击 **浏览器 OIDC 登录**（或粘贴 `pulse_session` 令牌登录）；
-4. 按需配置监听频道（如 `imessage, t3tasks`）、自动复制验证码频道及开机自启，点击 **保存设置**。
+4. 按需配置监听频道 / `#tag`（如 `sms, otp`）、自动复制验证码标签及开机自启，点击 **保存设置**。
