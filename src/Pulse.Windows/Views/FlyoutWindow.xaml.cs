@@ -24,8 +24,10 @@ public partial class FlyoutWindow : Window
         _runtime.StateUpdated += RefreshState;
         _runtime.Messages.CollectionChanged += OnMessagesChanged;
         _runtime.Channels.CollectionChanged += OnChannelsChanged;
+        _runtime.Tags.CollectionChanged += OnTagsChanged;
 
         RebuildChannelFilter();
+        RebuildTagFilter();
         RefreshState();
         ApplyFilter();
     }
@@ -53,6 +55,8 @@ public partial class FlyoutWindow : Window
 
     private void OnChannelsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildChannelFilter();
 
+    private void OnTagsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildTagFilter();
+
     private void RebuildChannelFilter()
     {
         var previous = ChannelFilterBox.SelectedItem as string ?? "全部频道";
@@ -64,6 +68,19 @@ public partial class FlyoutWindow : Window
         }
 
         ChannelFilterBox.SelectedItem = ChannelFilterBox.Items.Contains(previous) ? previous : "全部频道";
+    }
+
+    private void RebuildTagFilter()
+    {
+        var previous = TagFilterBox.SelectedItem as string ?? "全部标签";
+        TagFilterBox.Items.Clear();
+        TagFilterBox.Items.Add("全部标签");
+        foreach (var tag in _runtime.Tags)
+        {
+            TagFilterBox.Items.Add($"#{tag.Tag}");
+        }
+
+        TagFilterBox.SelectedItem = TagFilterBox.Items.Contains(previous) ? previous : "全部标签";
     }
 
     private void RefreshState()
@@ -96,12 +113,22 @@ public partial class FlyoutWindow : Window
     private void ApplyFilter()
     {
         var selectedChannel = ChannelFilterBox.SelectedItem as string;
+        var selectedTag = TagFilterBox.SelectedItem as string;
+        var normalizedSelectedTag = (!string.IsNullOrEmpty(selectedTag) && selectedTag != "全部标签")
+            ? selectedTag.TrimStart('#')
+            : null;
         var keyword = SearchBox.Text?.Trim() ?? "";
 
         var filtered = _runtime.Messages.Where(m =>
         {
             if (!string.IsNullOrEmpty(selectedChannel) && selectedChannel != "全部频道" &&
                 !string.Equals(m.Channel, selectedChannel, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(normalizedSelectedTag) &&
+                !m.Tags.Any(t => string.Equals(t, normalizedSelectedTag, StringComparison.OrdinalIgnoreCase)))
             {
                 return false;
             }

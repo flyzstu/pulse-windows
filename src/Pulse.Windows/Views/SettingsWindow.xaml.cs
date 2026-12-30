@@ -45,9 +45,12 @@ public partial class SettingsWindow : Window
         OnlyOtpCheck.IsChecked = s.OnlyOtpNotifications;
         AutoCopyCheck.IsChecked = s.AutoCopyOtp;
         AutoCopyChannelsBox.Text = string.Join(", ", s.AutoCopyChannels);
+        AutoCopyTagsBox.Text = string.Join(", ", s.AutoCopyTags);
         CustomExtractPatternsBox.Text = string.Join(Environment.NewLine, s.CustomExtractPatterns);
         HotkeyCheck.IsChecked = s.EnableGlobalHotkey;
         EnabledChannelsBox.Text = string.Join(", ", s.EnabledChannels);
+        EnabledTagsBox.Text = string.Join(", ", s.EnabledTags);
+        MutedTagsBox.Text = string.Join(", ", s.MutedTags);
         StartupCheck.IsChecked = s.LaunchAtStartup || StartupManager.IsLaunchAtStartupEnabled();
 
         foreach (ComboBoxItem item in MinPriorityBox.Items)
@@ -82,6 +85,15 @@ public partial class SettingsWindow : Window
         else
         {
             AvailableChannelsHint.Text = "登录后自动显示服务端可用频道列表";
+        }
+
+        if (_runtime.Tags.Count > 0)
+        {
+            AvailableTagsHint.Text = "服务端可用标签：" + string.Join(", ", _runtime.Tags.Take(12).Select(t => $"#{t.Tag}"));
+        }
+        else
+        {
+            AvailableTagsHint.Text = "登录后自动显示服务端可用标签（如 #sms, #otp）";
         }
     }
 
@@ -171,10 +183,13 @@ public partial class SettingsWindow : Window
             InstallationId = _runtime.Settings.InstallationId,
             LastSequence = _runtime.Settings.LastSequence,
             EnabledChannels = ParseCsv(EnabledChannelsBox.Text),
+            EnabledTags = ParseTagsCsv(EnabledTagsBox.Text),
+            MutedTags = ParseTagsCsv(MutedTagsBox.Text),
             MinPriority = (MinPriorityBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "low",
             OnlyOtpNotifications = OnlyOtpCheck.IsChecked == true,
             AutoCopyOtp = AutoCopyCheck.IsChecked == true,
             AutoCopyChannels = ParseCsv(AutoCopyChannelsBox.Text),
+            AutoCopyTags = ParseTagsCsv(AutoCopyTagsBox.Text),
             CustomExtractPatterns = customPatterns,
             AutoCopyMaxAgeSeconds = _runtime.Settings.AutoCopyMaxAgeSeconds,
             LaunchAtStartup = StartupCheck.IsChecked == true,
@@ -242,6 +257,13 @@ public partial class SettingsWindow : Window
 
     private static List<string> ParseCsv(string raw) =>
         raw.Split(new[] { ',', '，', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private static List<string> ParseTagsCsv(string raw) =>
+        raw.Split(new[] { ',', '，', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t.TrimStart('#').Trim().ToLowerInvariant())
+            .Where(t => !string.IsNullOrEmpty(t))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 

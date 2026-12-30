@@ -48,15 +48,19 @@
             <!-- Filter Bar -->
             <Grid Grid.Row="1" Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="125" />
-                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="104" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="104" />
+                    <ColumnDefinition Width="6" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <ComboBox x:Name="ChannelFilterBox" Grid.Column="0" Height="30" FontSize="12"
                           SelectionChanged="OnFilterChanged" />
-                <TextBox x:Name="SearchBox" Grid.Column="2" Height="30" Padding="8,5" FontSize="12"
+                <ComboBox x:Name="TagFilterBox" Grid.Column="2" Height="30" FontSize="12"
+                          SelectionChanged="OnFilterChanged" />
+                <TextBox x:Name="SearchBox" Grid.Column="4" Height="30" Padding="8,5" FontSize="12"
                          BorderBrush="#CBD5E1" BorderThickness="1" VerticalContentAlignment="Center"
-                         TextChanged="OnSearchChanged" ToolTip="搜索标题或正文" />
+                         TextChanged="OnSearchChanged" ToolTip="搜索标题、正文或 #tag" />
             </Grid>
 
             <!-- Message List -->

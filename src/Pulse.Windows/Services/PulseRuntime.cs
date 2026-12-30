@@ -76,6 +76,7 @@ public sealed class PulseRuntime : IAsyncDisposable
 
     public ObservableCollection<MessageViewItem> Messages { get; } = new();
     public ObservableCollection<PulseChannel> Channels { get; } = new();
+    public ObservableCollection<TagSummary> Tags { get; } = new();
 
     public event Action? StateUpdated;
 
@@ -306,6 +307,7 @@ public sealed class PulseRuntime : IAsyncDisposable
         {
             Messages.Clear();
             Channels.Clear();
+            Tags.Clear();
         });
 
         NotifyStateUpdated();
@@ -358,6 +360,16 @@ public sealed class PulseRuntime : IAsyncDisposable
         try
         {
             var channels = await _api.FetchChannelsAsync();
+            IReadOnlyList<TagSummary> tags;
+            try
+            {
+                tags = await _api.FetchTagsAsync();
+            }
+            catch
+            {
+                tags = Array.Empty<TagSummary>();
+            }
+
             RunOnUi(() =>
             {
                 Channels.Clear();
@@ -365,7 +377,14 @@ public sealed class PulseRuntime : IAsyncDisposable
                 {
                     Channels.Add(ch);
                 }
+
+                Tags.Clear();
+                foreach (var tag in tags)
+                {
+                    Tags.Add(tag);
+                }
             });
+            NotifyStateUpdated();
         }
         catch
         {
