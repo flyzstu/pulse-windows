@@ -62,6 +62,7 @@ public sealed class PulseRuntime : IAsyncDisposable
 
     private readonly PulseApiClient _api;
     private readonly RealtimeClient _realtime;
+    private DateTimeOffset _lastDeviceRegisteredUtc = DateTimeOffset.MinValue;
 
     private string? _sessionToken;
     private bool _systemEventsHooked;
@@ -499,9 +500,10 @@ public sealed class PulseRuntime : IAsyncDisposable
         {
             await _api.RegisterDeviceAsync(
                 installationId: Settings.InstallationId,
-                name: Environment.MachineName,
-                platform: "desktop_pwa",
-                userAgent: $"PulseWindows/0.1.0 ({Environment.OSVersion})");
+                name: $"{Environment.MachineName} (Windows)",
+                platform: "windows",
+                userAgent: $"PulseWindows/{UpdateService.CurrentVersion} ({Environment.OSVersion})");
+            _lastDeviceRegisteredUtc = DateTimeOffset.UtcNow;
         }
         catch
         {
@@ -518,6 +520,10 @@ public sealed class PulseRuntime : IAsyncDisposable
         else if (state == ConnectionState.Connected)
         {
             LastError = null;
+            if (DateTimeOffset.UtcNow - _lastDeviceRegisteredUtc > TimeSpan.FromMinutes(10))
+            {
+                _ = RegisterThisDeviceAsync();
+            }
         }
 
         NotifyStateUpdated();

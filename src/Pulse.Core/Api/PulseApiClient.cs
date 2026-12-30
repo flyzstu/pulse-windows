@@ -224,9 +224,27 @@ public sealed class PulseApiClient : IDisposable
     public async Task<DeviceRecord> RegisterDeviceAsync(
         string installationId,
         string name,
-        string platform = "desktop_pwa",
+        string platform = "windows",
         string? userAgent = null,
         CancellationToken ct = default)
+    {
+        try
+        {
+            return await PostRegisterDeviceAsync(installationId, name, platform, userAgent, ct);
+        }
+        catch (PulseHttpException ex) when (ex.Status == 422 && string.Equals(platform, "windows", StringComparison.OrdinalIgnoreCase))
+        {
+            // Graceful fallback for older Pulse servers (< v0.8.6) that do not recognize "windows".
+            return await PostRegisterDeviceAsync(installationId, name, "desktop_pwa", userAgent, ct);
+        }
+    }
+
+    private async Task<DeviceRecord> PostRegisterDeviceAsync(
+        string installationId,
+        string name,
+        string platform,
+        string? userAgent,
+        CancellationToken ct)
     {
         var body = JsonSerializer.Serialize(
             new RegisterDeviceRequest(installationId, name, platform, userAgent),

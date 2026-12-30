@@ -2,7 +2,7 @@
 
 [Pulse](../pulse) 个人通知中心的 Windows 轻量系统托盘伴侣（C# / .NET 8 WPF）。
 
-专为桌面端接收 Pulse 实时通知与 **短信/邮件验证码自动复制** 打造，零服务端改动（复用 `desktop_pwa` 设备类型与 Pulse 现有 WS/OIDC 协议）。
+专为桌面端接收 Pulse 实时通知与 **短信/邮件验证码自动复制** 打造，原生 `windows` 设备类型（旧版服务端自动兼容回退 `desktop_pwa`），复用 Pulse 现有 WS/OIDC 协议。
 
 ## 界面预览
 

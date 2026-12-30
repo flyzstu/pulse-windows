@@ -79,6 +79,45 @@ public sealed class PulseApiClientTests
         Assert.Equal("https://pulse.example.com:8443", captured.Headers.GetValues("Origin").Single());
     }
 
+    [Fact]
+    public async Task RegisterDevice_DefaultsToWindowsAndFallsBackOn422()
+    {
+        var bodies = new List<string>();
+        var handler = new StubHandler(req =>
+        {
+            var body = req.Content?.ReadAsStringAsync().GetAwaiter().GetResult() ?? "";
+            bodies.Add(body);
+            if (bodies.Count == 1)
+            {
+                return new HttpResponseMessage((HttpStatusCode)422)
+                {
+                    Content = new StringContent(
+                        """{"error":{"code":"validation_failed","message":"Invalid device fields"}}""",
+                        Encoding.UTF8,
+                        "application/json"),
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"data":{"id":"d1","installation_id":"inst-12345678","name":"PC (Windows)","identifier":"desktop-1","platform":"desktop_pwa"}}""",
+                    Encoding.UTF8,
+                    "application/json"),
+            };
+        });
+
+        using var http = new HttpClient(handler);
+        var creds = PulseApiClient.CreateCredentials("https://pulse.example.com", "sess_xyz");
+        using var api = new PulseApiClient(() => "https://pulse.example.com", () => creds, http);
+
+        var dev = await api.RegisterDeviceAsync("inst-12345678", "PC (Windows)", userAgent: "PulseWindows/0.2.2");
+        Assert.Equal(2, bodies.Count);
+        Assert.Contains("\"platform\":\"windows\"", bodies[0]);
+        Assert.Contains("\"platform\":\"desktop_pwa\"", bodies[1]);
+        Assert.Equal("d1", dev.Id);
+    }
+
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
